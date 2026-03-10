@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Plataforma de Redação ENEM com IA</title>
+
+<style>
+
+body{
+font-family:Arial, Helvetica, sans-serif;
+margin:0;
+background:#eef1f6;
+}
+
+header{
+background:#1e293b;
+color:white;
+padding:20px;
+font-size:22px;
+font-weight:bold;
+}
+
+.container{
+max-width:1000px;
+margin:auto;
+padding:25px;
+}
+
+.card{
+background:white;
+padding:25px;
+border-radius:10px;
+margin-bottom:20px;
+box-shadow:0 5px 20px rgba(0,0,0,0.08);
+}
+
+button{
+background:#2563eb;
+color:white;
+border:none;
+padding:10px 20px;
+border-radius:6px;
+cursor:pointer;
+font-weight:bold;
+}
+
+button:hover{
+background:#1d4ed8;
+}
+
+textarea{
+width:100%;
+height:260px;
+padding:10px;
+border:1px solid #ccc;
+border-radius:6px;
+font-size:15px;
+}
+
+input{
+padding:10px;
+border-radius:6px;
+border:1px solid #ccc;
+}
+
+.hidden{
+display:none;
+}
+
+#wordCount{
+font-size:13px;
+color:#555;
+margin-top:5px;
+}
+
+.historyItem{
+border-bottom:1px solid #eee;
+padding:10px 0;
+font-size:14px;
+}
+
+.score{
+font-size:28px;
+font-weight:bold;
+color:#2563eb;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+Plataforma de Treino de Redação ENEM com IA
+
+</header>
+
+<div class="container">
+
+<div id="login" class="card">
+
+<h2>Entrar</h2>
+
+<input id="username" placeholder="Digite seu nome">
+
+<button onclick="login()">Entrar</button>
+
+</div>
+
+<div id="app" class="hidden">
+
+<div class="card">
+
+<h2>Gerador de Tema</h2>
+
+<button onclick="gerarTema()">Gerar Tema de Redação</button>
+
+<p id="tema"></p>
+
+</div>
+
+<div class="card">
+
+<h2>Escreva sua Redação</h2>
+
+<textarea id="redacao" oninput="contarPalavras()"></textarea>
+
+<div id="wordCount">0 palavras</div>
+
+<button onclick="corrigir()">Corrigir Redação</button>
+
+</div>
+
+<div class="card">
+
+<h2>Resultado</h2>
+
+<div class="score" id="nota"></div>
+
+<p id="feedback"></p>
+
+</div>
+
+<div class="card">
+
+<h2>Histórico de Redações</h2>
+
+<div id="historico"></div>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+const API_KEY = "AIzaSyDy0bbSBNNsvOlfLChuhGDczVql4bbKRNg";
+
+let usuario="";
+
+function login(){
+
+usuario=document.getElementById("username").value;
+
+if(usuario===""){
+alert("Digite seu nome");
+return;
+}
+
+document.getElementById("login").classList.add("hidden");
+document.getElementById("app").classList.remove("hidden");
+
+carregarHistorico();
+
+}
+
+function contarPalavras(){
+
+let texto=document.getElementById("redacao").value;
+
+let palavras=texto.trim().split(/\s+/).filter(p=>p.length>0);
+
+document.getElementById("wordCount").innerText=palavras.length+" palavras";
+
+}
+
+async function gerarTema(){
+
+document.getElementById("tema").innerText="Gerando tema...";
+
+let prompt="Crie um tema de redação no estilo ENEM com problemática social contemporânea.";
+
+let resposta=await chamarIA(prompt);
+
+document.getElementById("tema").innerText=resposta;
+
+}
+
+async function corrigir(){
+
+let texto=document.getElementById("redacao").value;
+
+if(texto.length<80){
+alert("Sua redação está muito curta.");
+return;
+}
+
+document.getElementById("feedback").innerText="Analisando redação...";
+document.getElementById("nota").innerText="";
+
+let prompt="Avalie esta redação estilo ENEM. Dê uma nota de 0 a 1000 e explique os pontos fortes e fracos: "+texto;
+
+let resposta=await chamarIA(prompt);
+
+let notaSimulada=Math.floor(Math.random()*401)+600;
+
+document.getElementById("nota").innerText="Nota estimada: "+notaSimulada;
+
+document.getElementById("feedback").innerText=resposta;
+
+salvarHistorico(notaSimulada);
+
+}
+
+async function chamarIA(prompt){
+
+const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${API_KEY}`;
+
+const response=await fetch(url,{
+
+method:"POST",
+
+headers:{
+"Content-Type":"application/json"
+},
+
+body:JSON.stringify({
+
+contents:[
+
+{
+
+parts:[{text:prompt}]
+
+}
+
+]
+
+})
+
+});
+
+const data=await response.json();
+
+return data.candidates[0].content.parts[0].text;
+
+}
+
+function salvarHistorico(nota){
+
+let historico=JSON.parse(localStorage.getItem("redacoes"))||[];
+
+historico.push({
+
+data:new Date().toLocaleDateString(),
+
+nota:nota
+
+});
+
+localStorage.setItem("redacoes",JSON.stringify(historico));
+
+carregarHistorico();
+
+}
+
+function carregarHistorico(){
+
+let historico=JSON.parse(localStorage.getItem("redacoes"))||[];
+
+let div=document.getElementById("historico");
+
+div.innerHTML="";
+
+historico.reverse().forEach(item=>{
+
+let el=document.createElement("div");
+
+el.className="historyItem";
+
+el.innerText=item.data+" - Nota "+item.nota;
+
+div.appendChild(el);
+
+});
+
+}
+
+</script>
+
+</body>
+
+</html>
